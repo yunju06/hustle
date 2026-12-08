@@ -362,7 +362,7 @@
       localStorage.setItem(infoKey(), JSON.stringify(all));
     };
     const storePhotos = (all) => { try { localStorage.setItem(photoKey(), JSON.stringify(all)); return true; } catch (e) { alert("저장 공간이 부족해서 사진을 저장할 수 없어요."); return false; } };
-    if (!document.__tkMenuBound) { document.__tkMenuBound = true; document.addEventListener("click", (e) => { if (!e.target.closest(".tk-menu")) document.querySelectorAll(".tk-pop").forEach((p) => (p.hidden = true)); }); }
+    if (!document.__tkMenuBound) { document.__tkMenuBound = true; document.addEventListener("click", (e) => { if (!e.composedPath().some((n) => n.classList && n.classList.contains("tk-menu"))) document.querySelectorAll(".tk-pop").forEach((p) => (p.hidden = true)); }); }
     const show = (editing) => { t.innerHTML = ticketInner(g, editing); };
     t.addEventListener("input", (e) => { const f = e.target.dataset.f; if (f) put(f, e.target.value); });
     t.addEventListener("click", (e) => {
