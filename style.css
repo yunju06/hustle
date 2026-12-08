@@ -370,3 +370,9 @@ tr.subrow td { background: #fcfcfe; }
 .tk-pop { z-index: 20; }
 
 .tk-pop { top: 0; right: 34px; }
+
+/* 월 이동 화살표: 글자 대신 CSS로 그려서 원 정가운데에 오게 */
+.cal-head button { position: relative; font-size: 0; padding: 0; line-height: 0; cursor: pointer; }
+.cal-head button::before { content: ""; position: absolute; left: 50%; top: 50%; width: 9px; height: 9px; border-left: 2.5px solid currentColor; border-bottom: 2.5px solid currentColor; }
+#prevMonth::before { transform: translate(-30%, -50%) rotate(45deg); }
+#nextMonth::before { transform: translate(-70%, -50%) rotate(-135deg); }
