@@ -285,39 +285,18 @@
   const loadInfo = () => { try { return JSON.parse(localStorage.getItem(infoKey())) || {}; } catch (e) { return {}; } };
   const esc = (s) => String(s == null ? "" : s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const WEATHERS = [["☀️", "맑음"], ["☁️", "흐림"], ["🌧️", "비"]];
-  function ticketHTML(g) {
-    const v = loadInfo()[g.id] || {};
-    const home = g.home === ME, opp = home ? g.away : g.home;
-    const dt = new Date(g.date + "T00:00:00");
-    const wsel = (WEATHERS.find((w) => v.weather && v.weather.startsWith(w[0])) || [])[0];
-    return `<div class="ticket-wrap"><div class="ticket" id="ticket">
-        <div class="tk-title">⚾ ADMIT ONE <small class="tk-saved" id="tkSaved">저장됨 ✓</small></div>
-        <div class="tk-top">
-          <div>
-            <div class="tk-game">${T[ME].short} vs ${T[opp].short}</div>
-            <div class="tk-sub">${g.date.replace(/-/g, ".")} (${DOW[dt.getDay()]}) · ${g.stadium}</div>
-          </div>
-          <div class="tk-weather" role="radiogroup" aria-label="날씨">
-            ${WEATHERS.map((w) => `<button type="button" class="wx${wsel === w[0] ? " on" : ""}" data-w="${w[0]}" title="${w[1]}" role="radio" aria-checked="${wsel === w[0]}">${w[0]}</button>`).join("")}
-          </div>
-        </div>
-        <div class="tk-fields">
-          <label>자리<input data-f="seat" type="text" maxlength="40" placeholder="예) 1루 레드석 203블록 5열" value="${esc(v.seat)}"></label>
-          <label>가격<span class="won"><input data-f="price" type="number" min="0" step="500" inputmode="numeric" placeholder="0" value="${esc(v.price)}"><i>원</i></span></label>
-          <label class="tk-memo">메모<textarea data-f="memo" rows="3" maxlength="300" placeholder="오늘 직관 한 줄 기록">${esc(v.memo)}</textarea></label>
-        </div>
-        <div class="tk-photos"><span class="tk-pl">사진</span><div class="tk-pgrid" id="tkPhotos">${photosHTML(g.id)}</div><input type="file" id="tkFile" accept="image/*" hidden></div>
-      </div></div>`;
-  }
-  // 사진: 가로 1000px 이하로 줄여 JPEG로 저장 (브라우저 localStorage)
+  const MAX_PHOTOS = 1;
   const photoKey = () => "attphoto2026_" + ME;
   const loadPhotos = () => { try { return JSON.parse(localStorage.getItem(photoKey())) || {}; } catch (e) { return {}; } };
-  const MAX_PHOTOS = 1;
+  const wxOf = (v) => (WEATHERS.find((w) => v.weather && v.weather.startsWith(w[0])) || [])[0];
+  const won = (n) => (n === "" || n == null ? "" : Number(n).toLocaleString("ko-KR") + "원");
+
   function photosHTML(id) {
     const ps = loadPhotos()[id] || [];
-    return ps.map((src, i) => `<div class="tk-ph"><img src="${src}" alt="직관 사진 ${i + 1}"><button type="button" class="tk-phx" data-del="${i}" aria-label="사진 삭제">✕</button></div>`).join("")
+    return ps.map((src, i) => `<div class="tk-ph"><img src="${src}" alt="직관 사진"><button type="button" class="tk-phx" data-del="${i}" aria-label="사진 삭제">✕</button></div>`).join("")
       + (ps.length < MAX_PHOTOS ? `<button type="button" class="tk-add" id="tkAdd" aria-label="사진 추가">＋</button>` : "");
   }
+  // 사진: 긴 변 1000px 이하로 줄여 JPEG로 저장 (브라우저 localStorage)
   function shrink(file) {
     return new Promise((res, rej) => {
       const url = URL.createObjectURL(file), im = new Image();
@@ -333,56 +312,98 @@
       im.src = url;
     });
   }
-  function bindPhotos(g) {
-    const grid = $("tkPhotos"), file = $("tkFile");
-    if (!grid) return;
-    const refresh = () => { grid.innerHTML = photosHTML(g.id); };
-    const store = (all) => { try { localStorage.setItem(photoKey(), JSON.stringify(all)); return true; } catch (e) { alert("저장 공간이 부족해서 사진을 더 저장할 수 없어요. 다른 사진을 지워 주세요."); return false; } };
-    grid.addEventListener("click", (e) => {
-      if (e.target.closest("#tkAdd")) { file.click(); return; }
-      const del = e.target.closest("[data-del]");
-      if (del) {
-        const all = loadPhotos();
-        (all[g.id] || []).splice(+del.dataset.del, 1);
-        store(all); refresh(); return;
-      }
-    });
-    file.addEventListener("change", async () => {
-      const all = loadPhotos(), cur = all[g.id] || (all[g.id] = []);
-      const before = cur.length;
-      for (const f of [...file.files]) {
-        if (cur.length >= MAX_PHOTOS) break;
-        try { cur.push(await shrink(f)); } catch (e) {}
-      }
-      file.value = "";
-      if (!store(all)) cur.length = before;
-      refresh();
-    });
+
+  // 티켓 안쪽: 수정 모드(입력칸 + 저장 버튼) / 보기 모드(저장된 내용만, 메모·사진 없으면 가격까지만)
+  function ticketInner(g, editing) {
+    const v = loadInfo()[g.id] || {};
+    const home = g.home === ME, opp = home ? g.away : g.home;
+    const dt = new Date(g.date + "T00:00:00");
+    const wsel = wxOf(v);
+    const photos = (loadPhotos()[g.id] || []).length;
+    const head = `<div class="tk-title"><span>⚾ ADMIT ONE</span>${editing
+      ? `<button type="button" class="tk-save" data-act="save">저장</button>`
+      : `<div class="tk-menu"><button type="button" class="tk-dots" data-act="menu" aria-label="메뉴" aria-haspopup="true">⋮</button>
+          <div class="tk-pop" hidden><button type="button" data-act="edit">수정</button><button type="button" data-act="del" class="danger">삭제</button></div></div>`}</div>`;
+    const game = `<div><div class="tk-game">${T[ME].short} vs ${T[opp].short}</div>
+        <div class="tk-sub">${g.date.replace(/-/g, ".")} (${DOW[dt.getDay()]}) · ${g.stadium}</div></div>`;
+    if (editing) {
+      return `${head}
+        <div class="tk-top">${game}
+          <div class="tk-weather" role="radiogroup" aria-label="날씨">
+            ${WEATHERS.map((w) => `<button type="button" class="wx${wsel === w[0] ? " on" : ""}" data-w="${w[0]}" title="${w[1]}" role="radio" aria-checked="${wsel === w[0]}">${w[0]}</button>`).join("")}
+          </div>
+        </div>
+        <div class="tk-fields">
+          <label>자리<input data-f="seat" type="text" maxlength="40" placeholder="예) 1루 레드석 203블록 5열" value="${esc(v.seat)}"></label>
+          <label>가격<span class="won"><input data-f="price" type="number" min="0" step="500" inputmode="numeric" placeholder="0" value="${esc(v.price)}"><i>원</i></span></label>
+          <label class="tk-memo">메모<textarea data-f="memo" rows="3" maxlength="300">${esc(v.memo)}</textarea></label>
+        </div>
+        <div class="tk-photos"><span class="tk-pl">사진</span><div class="tk-pgrid" id="tkPhotos">${photosHTML(g.id)}</div><input type="file" id="tkFile" accept="image/*" hidden></div>`;
+    }
+    return `${head}
+        <div class="tk-top">${game}<div class="tk-weather view">${wsel ? `<span class="wx on">${wsel}</span>` : ""}</div></div>
+        <div class="tk-fields view">
+          <div class="vf"><span>자리</span><b>${esc(v.seat) || "-"}</b></div>
+          <div class="vf"><span>가격</span><b>${won(v.price) || "-"}</b></div>
+          ${v.memo ? `<div class="vf tk-memo"><span>메모</span><p>${esc(v.memo)}</p></div>` : ""}
+        </div>
+        ${photos ? `<div class="tk-photos"><div class="tk-pgrid"><div class="tk-ph"><img src="${loadPhotos()[g.id][0]}" alt="직관 사진"></div></div></div>` : ""}`;
+  }
+  function ticketHTML(g) {
+    const v = loadInfo()[g.id] || {};
+    return `<div class="ticket-wrap"><div class="ticket" id="ticket">${ticketInner(g, !v.saved)}</div></div>`;
   }
   function bindTicket(g) {
-    bindPhotos(g);
     const t = $("ticket");
     if (!t) return;
-    let timer;
-    const saved = () => {
-      const s = $("tkSaved");
-      s.classList.add("show");
-      clearTimeout(timer);
-      timer = setTimeout(() => s.classList.remove("show"), 1200);
-    };
     const put = (f, val) => {
       const all = loadInfo();
       (all[g.id] || (all[g.id] = {}))[f] = val;
       localStorage.setItem(infoKey(), JSON.stringify(all));
-      saved();
     };
+    const storePhotos = (all) => { try { localStorage.setItem(photoKey(), JSON.stringify(all)); return true; } catch (e) { alert("저장 공간이 부족해서 사진을 저장할 수 없어요."); return false; } };
+    if (!document.__tkMenuBound) { document.__tkMenuBound = true; document.addEventListener("click", (e) => { if (!e.target.closest(".tk-menu")) document.querySelectorAll(".tk-pop").forEach((p) => (p.hidden = true)); }); }
+    const show = (editing) => { t.innerHTML = ticketInner(g, editing); };
     t.addEventListener("input", (e) => { const f = e.target.dataset.f; if (f) put(f, e.target.value); });
     t.addEventListener("click", (e) => {
-      const b = e.target.closest(".wx");
-      if (!b) return;
-      const on = !b.classList.contains("on"); // 다시 누르면 선택 해제
-      t.querySelectorAll(".wx").forEach((x) => { x.classList.toggle("on", on && x === b); x.setAttribute("aria-checked", on && x === b); });
-      put("weather", on ? b.dataset.w : "");
+      const wx = e.target.closest(".wx[data-w]");
+      if (wx) {
+        const on = !wx.classList.contains("on"); // 다시 누르면 선택 해제
+        t.querySelectorAll(".wx").forEach((x) => { x.classList.toggle("on", on && x === wx); x.setAttribute("aria-checked", on && x === wx); });
+        put("weather", on ? wx.dataset.w : "");
+        return;
+      }
+      if (e.target.closest("#tkAdd")) { $("tkFile").click(); return; }
+      const del = e.target.closest("[data-del]");
+      if (del) {
+        const all = loadPhotos();
+        (all[g.id] || []).splice(+del.dataset.del, 1);
+        storePhotos(all); $("tkPhotos").innerHTML = photosHTML(g.id); return;
+      }
+      const act = e.target.closest("[data-act]");
+      if (act) {
+        const a = act.dataset.act;
+        if (a === "save") { put("saved", true); show(false); }
+        else if (a === "edit") show(true);
+        else if (a === "menu") { const pop = t.querySelector(".tk-pop"); const open = pop.hidden; pop.innerHTML = `<button type="button" data-act="edit">수정</button><button type="button" data-act="del" class="danger">삭제</button>`; pop.hidden = !open; }
+        else if (a === "del") {
+          // 브라우저 confirm 대신 팝업 안에서 한 번 더 확인
+          t.querySelector(".tk-pop").innerHTML = `<div class="tk-ask">내역을<br>삭제할까요?</div><button type="button" data-act="delok" class="danger">삭제</button><button type="button" data-act="delno">취소</button>`;
+        }
+        else if (a === "delok") { toggleAtt(g.id); location.hash = "#/attend"; }
+        else if (a === "delno") { const pop = t.querySelector(".tk-pop"); pop.innerHTML = `<button type="button" data-act="edit">수정</button><button type="button" data-act="del" class="danger">삭제</button>`; pop.hidden = true; }
+      }
+    });
+    t.addEventListener("change", async (e) => {
+      if (e.target.id !== "tkFile") return;
+      const all = loadPhotos(), cur = all[g.id] || (all[g.id] = []), before = cur.length;
+      for (const f of [...e.target.files]) {
+        if (cur.length >= MAX_PHOTOS) break;
+        try { cur.push(await shrink(f)); } catch (err) {}
+      }
+      e.target.value = "";
+      if (!storePhotos(all)) cur.length = before;
+      $("tkPhotos").innerHTML = photosHTML(g.id);
     });
   }
   function renderAttend(selId) {
@@ -417,9 +438,7 @@
           ${emblem(opp, 34)}
           <div class="am"><b>vs ${T[opp].short}</b><span>${home ? "홈" : "원정"} · ${g.stadium}</span></div>
           <div class="as">${my} : ${op}</div>
-          <span class="res2 ${r}">${RES_KO[r]}</span>
-          <button class="rm" data-rm="${g.id}" title="직관 기록 삭제" aria-label="삭제">✕</button>
-        </li>${g.id === selId ? `<li class="att-ticket-li">${ticketHTML(g)}</li>` : ""}`;
+          <span class="res2 ${r}">${RES_KO[r]}</span>        </li>${g.id === selId ? `<li class="att-ticket-li">${ticketHTML(g)}</li>` : ""}`;
     }).join("");
     $("panelList").innerHTML = `
       <h2 class="ph">직관 기록 <small>${list.length}경기</small></h2>
@@ -444,20 +463,17 @@
     }
   }
   $("panelList").addEventListener("click", (e) => {
-    const rm = e.target.closest("[data-rm]");
-    if (rm) {
-      e.stopPropagation();
-      toggleAtt(rm.dataset.rm);
-      const m = location.hash.match(/^#\/attend\/(.+)$/);
-      const cur = m && decodeURIComponent(m[1]);
-      if (cur === rm.dataset.rm) location.hash = "#/attend"; else renderAttend(cur);
-      return;
-    }
     const it = e.target.closest(".att-item");
-    if (it) location.hash = "#/attend/" + it.dataset.id;
+    if (it) toggleOpen(it.dataset.id);
   });
+  // 선택된 경기를 다시 누르면 티켓과 선수 기록을 닫는다
+  function toggleOpen(id) {
+    const m = location.hash.match(/^#\/attend\/(.+)$/);
+    const cur = m && decodeURIComponent(m[1]);
+    location.hash = cur === id ? "#/attend" : "#/attend/" + id;
+  }
   $("panelList").addEventListener("keydown", (e) => {
-    if (e.key === "Enter" || e.key === " ") { const it = e.target.closest(".att-item"); if (it) { e.preventDefault(); location.hash = "#/attend/" + it.dataset.id; } }
+    if (e.key === "Enter" || e.key === " ") { const it = e.target.closest(".att-item"); if (it) { e.preventDefault(); toggleOpen(it.dataset.id); } }
   });
 
   // ----- 라우팅 -----
@@ -527,6 +543,9 @@
   if (!sessionStorage.getItem("picked")) history.replaceState(null, "", location.pathname + location.search + "#/");
   route();
 })();
+
+
+
 
 
 
