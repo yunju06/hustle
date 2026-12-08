@@ -83,6 +83,7 @@
     if (i >= 0) {
       a.splice(i, 1);
       try { const inf = JSON.parse(localStorage.getItem("attinfo2026_" + ME)) || {}; delete inf[id]; localStorage.setItem("attinfo2026_" + ME, JSON.stringify(inf)); } catch (e) {}
+      try { const ph = JSON.parse(localStorage.getItem("attphoto2026_" + ME)) || {}; delete ph[id]; localStorage.setItem("attphoto2026_" + ME, JSON.stringify(ph)); } catch (e) {}
     } else a.push(id);
     saveAtt(a);
   }
@@ -305,9 +306,61 @@
           <label>가격<span class="won"><input data-f="price" type="number" min="0" step="500" inputmode="numeric" placeholder="0" value="${esc(v.price)}"><i>원</i></span></label>
           <label class="tk-memo">메모<textarea data-f="memo" rows="3" maxlength="300" placeholder="오늘 직관 한 줄 기록">${esc(v.memo)}</textarea></label>
         </div>
+        <div class="tk-photos"><span class="tk-pl">사진</span><div class="tk-pgrid" id="tkPhotos">${photosHTML(g.id)}</div><input type="file" id="tkFile" accept="image/*" hidden></div>
       </div></div>`;
   }
+  // 사진: 가로 1000px 이하로 줄여 JPEG로 저장 (브라우저 localStorage)
+  const photoKey = () => "attphoto2026_" + ME;
+  const loadPhotos = () => { try { return JSON.parse(localStorage.getItem(photoKey())) || {}; } catch (e) { return {}; } };
+  const MAX_PHOTOS = 1;
+  function photosHTML(id) {
+    const ps = loadPhotos()[id] || [];
+    return ps.map((src, i) => `<div class="tk-ph"><img src="${src}" alt="직관 사진 ${i + 1}"><button type="button" class="tk-phx" data-del="${i}" aria-label="사진 삭제">✕</button></div>`).join("")
+      + (ps.length < MAX_PHOTOS ? `<button type="button" class="tk-add" id="tkAdd" aria-label="사진 추가">＋</button>` : "");
+  }
+  function shrink(file) {
+    return new Promise((res, rej) => {
+      const url = URL.createObjectURL(file), im = new Image();
+      im.onload = () => {
+        const k = Math.min(1, 1000 / Math.max(im.width, im.height));
+        const c = document.createElement("canvas");
+        c.width = Math.round(im.width * k); c.height = Math.round(im.height * k);
+        c.getContext("2d").drawImage(im, 0, 0, c.width, c.height);
+        URL.revokeObjectURL(url);
+        res(c.toDataURL("image/jpeg", 0.8));
+      };
+      im.onerror = () => { URL.revokeObjectURL(url); rej(); };
+      im.src = url;
+    });
+  }
+  function bindPhotos(g) {
+    const grid = $("tkPhotos"), file = $("tkFile");
+    if (!grid) return;
+    const refresh = () => { grid.innerHTML = photosHTML(g.id); };
+    const store = (all) => { try { localStorage.setItem(photoKey(), JSON.stringify(all)); return true; } catch (e) { alert("저장 공간이 부족해서 사진을 더 저장할 수 없어요. 다른 사진을 지워 주세요."); return false; } };
+    grid.addEventListener("click", (e) => {
+      if (e.target.closest("#tkAdd")) { file.click(); return; }
+      const del = e.target.closest("[data-del]");
+      if (del) {
+        const all = loadPhotos();
+        (all[g.id] || []).splice(+del.dataset.del, 1);
+        store(all); refresh(); return;
+      }
+    });
+    file.addEventListener("change", async () => {
+      const all = loadPhotos(), cur = all[g.id] || (all[g.id] = []);
+      const before = cur.length;
+      for (const f of [...file.files]) {
+        if (cur.length >= MAX_PHOTOS) break;
+        try { cur.push(await shrink(f)); } catch (e) {}
+      }
+      file.value = "";
+      if (!store(all)) cur.length = before;
+      refresh();
+    });
+  }
   function bindTicket(g) {
+    bindPhotos(g);
     const t = $("ticket");
     if (!t) return;
     let timer;
@@ -474,5 +527,7 @@
   if (!sessionStorage.getItem("picked")) history.replaceState(null, "", location.pathname + location.search + "#/");
   route();
 })();
+
+
 
 
