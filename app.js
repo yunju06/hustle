@@ -363,6 +363,8 @@
     };
     const storePhotos = (all) => { try { localStorage.setItem(photoKey(), JSON.stringify(all)); return true; } catch (e) { alert("저장 공간이 부족해서 사진을 저장할 수 없어요."); return false; } };
     if (!document.__tkMenuBound) { document.__tkMenuBound = true; document.addEventListener("click", (e) => { if (!e.composedPath().some((n) => n.classList && n.classList.contains("tk-menu"))) document.querySelectorAll(".tk-pop").forEach((p) => (p.hidden = true)); }); }
+    // 티켓이 다 내려온 뒤에는 잘림을 풀어서 ⋮ 팝업이 티켓 밖으로도 보이게 한다
+    t.addEventListener("animationend", () => { t.parentElement.classList.add("done"); t.closest(".att-ticket-li").classList.add("done"); });
     const show = (editing) => { t.innerHTML = ticketInner(g, editing); };
     t.addEventListener("input", (e) => { const f = e.target.dataset.f; if (f) put(f, e.target.value); });
     t.addEventListener("click", (e) => {
