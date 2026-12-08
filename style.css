@@ -325,3 +325,18 @@ tr.subrow td { background: #fcfcfe; }
 .wx { border: 0; background: none; font-size: 22px; line-height: 1; padding: 4px 5px; border-radius: 8px; cursor: pointer; opacity: .28; filter: grayscale(.4); transition: opacity .2s, transform .2s, background .2s; }
 .wx:hover { opacity: .55; }
 .wx.on { opacity: 1; filter: none; background: #f0f1f8; transform: scale(1.12); }
+
+/* 사진 */
+.tk-photos { margin-top: 10px; }
+.tk-pl { display: block; font-size: 11px; font-weight: 700; color: #888; margin-bottom: 4px; }
+.tk-pgrid { display: block; }
+.tk-ph { position: relative; aspect-ratio: 16 / 9; border-radius: 8px; overflow: hidden; border: 1px solid var(--line); }
+.tk-ph img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.tk-phx { position: absolute; top: 3px; right: 3px; width: 20px; height: 20px; border: 0; border-radius: 50%; background: rgba(0,0,0,.55); color: #fff; font-size: 11px; line-height: 1; cursor: pointer; }
+.tk-add { width: 100%; aspect-ratio: 16 / 5; border: 1.5px dashed #c8cbd6; border-radius: 8px; background: #fff; color: #999; font-size: 24px; cursor: pointer; }
+.tk-add:hover { color: var(--navy); border-color: var(--navy); }
+.tk-lightbox { position: fixed; inset: 0; background: rgba(0,0,0,.8); display: flex; align-items: center; justify-content: center; z-index: 999; cursor: zoom-out; }
+.tk-lightbox img { max-width: 92vw; max-height: 92vh; border-radius: 8px; }
+
+
+.att-list > li { flex-shrink: 0; }
