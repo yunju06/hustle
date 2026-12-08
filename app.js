@@ -80,7 +80,10 @@
   const isAtt = (id) => loadAtt().includes(id);
   function toggleAtt(id) {
     const a = loadAtt(), i = a.indexOf(id);
-    if (i >= 0) a.splice(i, 1); else a.push(id);
+    if (i >= 0) {
+      a.splice(i, 1);
+      try { const inf = JSON.parse(localStorage.getItem("attinfo2026_" + ME)) || {}; delete inf[id]; localStorage.setItem("attinfo2026_" + ME, JSON.stringify(inf)); } catch (e) {}
+    } else a.push(id);
     saveAtt(a);
   }
 
@@ -276,6 +279,59 @@
   // ----- 직관 페이지 -----
   const attended = () => loadAtt().map((id) => GAMES.find((g) => g.id === id)).filter(Boolean).sort((a, b) => a.date.localeCompare(b.date));
 
+  // ----- 직관 티켓 (날씨·자리·가격·메모) -----
+  const infoKey = () => "attinfo2026_" + ME;
+  const loadInfo = () => { try { return JSON.parse(localStorage.getItem(infoKey())) || {}; } catch (e) { return {}; } };
+  const esc = (s) => String(s == null ? "" : s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const WEATHERS = [["☀️", "맑음"], ["☁️", "흐림"], ["🌧️", "비"]];
+  function ticketHTML(g) {
+    const v = loadInfo()[g.id] || {};
+    const home = g.home === ME, opp = home ? g.away : g.home;
+    const dt = new Date(g.date + "T00:00:00");
+    const wsel = (WEATHERS.find((w) => v.weather && v.weather.startsWith(w[0])) || [])[0];
+    return `<div class="ticket-wrap"><div class="ticket" id="ticket">
+        <div class="tk-title">⚾ ADMIT ONE <small class="tk-saved" id="tkSaved">저장됨 ✓</small></div>
+        <div class="tk-top">
+          <div>
+            <div class="tk-game">${T[ME].short} vs ${T[opp].short}</div>
+            <div class="tk-sub">${g.date.replace(/-/g, ".")} (${DOW[dt.getDay()]}) · ${g.stadium}</div>
+          </div>
+          <div class="tk-weather" role="radiogroup" aria-label="날씨">
+            ${WEATHERS.map((w) => `<button type="button" class="wx${wsel === w[0] ? " on" : ""}" data-w="${w[0]}" title="${w[1]}" role="radio" aria-checked="${wsel === w[0]}">${w[0]}</button>`).join("")}
+          </div>
+        </div>
+        <div class="tk-fields">
+          <label>자리<input data-f="seat" type="text" maxlength="40" placeholder="예) 1루 레드석 203블록 5열" value="${esc(v.seat)}"></label>
+          <label>가격<span class="won"><input data-f="price" type="number" min="0" step="500" inputmode="numeric" placeholder="0" value="${esc(v.price)}"><i>원</i></span></label>
+          <label class="tk-memo">메모<textarea data-f="memo" rows="3" maxlength="300" placeholder="오늘 직관 한 줄 기록">${esc(v.memo)}</textarea></label>
+        </div>
+      </div></div>`;
+  }
+  function bindTicket(g) {
+    const t = $("ticket");
+    if (!t) return;
+    let timer;
+    const saved = () => {
+      const s = $("tkSaved");
+      s.classList.add("show");
+      clearTimeout(timer);
+      timer = setTimeout(() => s.classList.remove("show"), 1200);
+    };
+    const put = (f, val) => {
+      const all = loadInfo();
+      (all[g.id] || (all[g.id] = {}))[f] = val;
+      localStorage.setItem(infoKey(), JSON.stringify(all));
+      saved();
+    };
+    t.addEventListener("input", (e) => { const f = e.target.dataset.f; if (f) put(f, e.target.value); });
+    t.addEventListener("click", (e) => {
+      const b = e.target.closest(".wx");
+      if (!b) return;
+      const on = !b.classList.contains("on"); // 다시 누르면 선택 해제
+      t.querySelectorAll(".wx").forEach((x) => { x.classList.toggle("on", on && x === b); x.setAttribute("aria-checked", on && x === b); });
+      put("weather", on ? b.dataset.w : "");
+    });
+  }
   function renderAttend(selId) {
     const list = attended();
     let w = 0, l = 0, d = 0, hw = 0, hl = 0, aw = 0, al = 0;
@@ -310,13 +366,14 @@
           <div class="as">${my} : ${op}</div>
           <span class="res2 ${r}">${RES_KO[r]}</span>
           <button class="rm" data-rm="${g.id}" title="직관 기록 삭제" aria-label="삭제">✕</button>
-        </li>`;
+        </li>${g.id === selId ? `<li class="att-ticket-li">${ticketHTML(g)}</li>` : ""}`;
     }).join("");
     $("panelList").innerHTML = `
       <h2 class="ph">직관 기록 <small>${list.length}경기</small></h2>
       ${list.length ? `<ul class="att-list">${items}</ul>` : `<div class="empty-note">아직 직관 기록이 없어요.<br><a href="#/calendar">2026 일정·기록</a>에서 경기를 열고<br><b>직관</b> 버튼을 눌러 추가해 보세요.</div>`}`;
 
     const g = selId && list.find((x) => x.id === selId);
+    if (g) bindTicket(g);
     const lay = $("attendLayout");
     if (g) {
       $("panelDetail").querySelector(".inner").innerHTML = `
@@ -417,3 +474,5 @@
   if (!sessionStorage.getItem("picked")) history.replaceState(null, "", location.pathname + location.search + "#/");
   route();
 })();
+
+
