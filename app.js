@@ -350,8 +350,8 @@
         ${photos ? `<div class="tk-photos"><div class="tk-pgrid"><div class="tk-ph"><img src="${loadPhotos()[g.id][0]}" alt="직관 사진"></div></div></div>` : ""}`;
   }
   function ticketHTML(g) {
-    const v = loadInfo()[g.id] || {};
-    return `<div class="ticket-wrap"><div class="ticket" id="ticket">${ticketInner(g, !v.saved)}</div></div>`;
+    // 기록이 없어도 입력 화면을 바로 띄우지 않고 "-"로 보여준다 (⋮ → 수정으로 입력)
+    return `<div class="ticket-wrap"><div class="ticket" id="ticket">${ticketInner(g, false)}</div></div>`;
   }
   function bindTicket(g) {
     const t = $("ticket");
