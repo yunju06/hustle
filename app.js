@@ -36,11 +36,23 @@
     if (g.batters) return Promise.resolve(g);
     if (!detailLoads[g.id]) {
       detailLoads[g.id] = new Promise((resolve, reject) => {
-        const s = document.createElement("script");
-        s.src = "data/game/" + g.id + ".js";
-        s.onload = () => { Object.assign(g, window.GAME_DATA[g.id]); resolve(g); };
-        s.onerror = () => { delete detailLoads[g.id]; reject(new Error("load fail " + g.id)); };
-        document.head.appendChild(s);
+        // 네트워크가 잠깐 끊겨도 최대 3번까지 다시 시도한다
+        const attempt = (n) => {
+          const s = document.createElement("script");
+          s.src = "data/game/" + g.id + ".js" + (n ? "?r=" + Date.now() : "");
+          s.onload = () => {
+            if (window.GAME_DATA && window.GAME_DATA[g.id]) { Object.assign(g, window.GAME_DATA[g.id]); resolve(g); }
+            else if (n < 2) { s.remove(); setTimeout(() => attempt(n + 1), 400); }
+            else { delete detailLoads[g.id]; reject(new Error("no data " + g.id)); }
+          };
+          s.onerror = () => {
+            s.remove();
+            if (n < 2) setTimeout(() => attempt(n + 1), 400 * (n + 1));
+            else { delete detailLoads[g.id]; reject(new Error("load fail " + g.id)); }
+          };
+          document.head.appendChild(s);
+        };
+        attempt(0);
       });
     }
     return detailLoads[g.id];
