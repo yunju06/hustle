@@ -364,3 +364,9 @@ tr.subrow td { background: #fcfcfe; }
 .tk-pop .danger { color: var(--red); }
 .tk-title .tk-save { letter-spacing: 0; padding: 4px 14px; }
 .tk-ask { padding: 6px 10px 4px; font-size: 12px; color: #555; line-height: 1.4; white-space: nowrap; }
+
+.ticket-wrap.done, .att-ticket-li.done { overflow: visible; }
+.att-ticket-li { position: relative; }
+.tk-pop { z-index: 20; }
+
+.tk-pop { top: 0; right: 34px; }
