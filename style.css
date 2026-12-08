@@ -340,3 +340,27 @@ tr.subrow td { background: #fcfcfe; }
 
 
 .att-list > li { flex-shrink: 0; }
+
+/* 저장 / 수정 */
+.tk-actions { display: flex; justify-content: flex-end; margin-top: 10px; }
+.tk-save, .tk-edit { border: 0; border-radius: 99px; padding: 6px 18px; font-weight: 800; font-size: 13px; cursor: pointer; }
+.tk-save { background: var(--navy); color: #fff; }
+.tk-edit { background: #f0f1f8; color: var(--navy); }
+.tk-fields.view { gap: 6px 12px; }
+.vf { display: flex; flex-direction: column; gap: 1px; font-size: 11px; font-weight: 700; color: #888; }
+.vf b { font-size: 14px; font-weight: 600; color: #222; }
+.vf p { margin: 0; font-size: 13px; font-weight: 400; color: #222; white-space: pre-wrap; word-break: break-word; }
+.tk-weather.view .wx { cursor: default; transform: none; background: none; font-size: 24px; }
+
+/* 티켓 ⋮ 메뉴 */
+.tk-title { min-height: 28px; }
+.tk-menu { position: relative; }
+.tk-dots { border: 0; background: none; font-size: 20px; line-height: 1; padding: 4px 8px; border-radius: 8px; color: #666; cursor: pointer; letter-spacing: 0; }
+.tk-dots:hover { background: #f0f1f8; }
+.tk-pop { position: absolute; right: 0; top: 100%; z-index: 5; min-width: 78px; background: #fff; border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 6px 18px rgba(0,0,0,.15); padding: 4px; display: flex; flex-direction: column; }
+.tk-pop[hidden] { display: none; }
+.tk-pop button { border: 0; background: none; text-align: left; padding: 7px 10px; font-size: 13px; border-radius: 6px; cursor: pointer; color: #222; letter-spacing: 0; }
+.tk-pop button:hover { background: #f0f1f8; }
+.tk-pop .danger { color: var(--red); }
+.tk-title .tk-save { letter-spacing: 0; padding: 4px 14px; }
+.tk-ask { padding: 6px 10px 4px; font-size: 12px; color: #555; line-height: 1.4; white-space: nowrap; }
